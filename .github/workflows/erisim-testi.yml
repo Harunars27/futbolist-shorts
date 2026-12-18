@@ -1,0 +1,59 @@
+# Erişim testi: GitHub sunucusu YouTube'dan video bilgisi, altyazı ve
+# kısa bir parça çekebiliyor mu? Sadece verilen linki dener.
+name: Erisim Testi
+
+on:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: "YouTube video linki"
+        required: true
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      URL: ${{ inputs.url }}
+    steps:
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Araclari kur (yt-dlp + ffmpeg)
+        run: |
+          pip install -U yt-dlp
+          sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: "1) Video bilgisi"
+        continue-on-error: true
+        run: yt-dlp --skip-download --print "BASLIK: %(title)s | SURE: %(duration_string)s | KANAL: %(channel)s" "$URL"
+
+      - name: "2) Altyazi metni"
+        continue-on-error: true
+        run: |
+          yt-dlp --skip-download --write-subs --write-auto-subs --sub-langs "tr.*,tr" --sub-format vtt -o "altyazi" "$URL"
+          ls -la altyazi* || echo "ALTYAZI YOK"
+
+      - name: "3) Sadece ses (yaziya dokme icin)"
+        continue-on-error: true
+        run: |
+          yt-dlp -f "ba" -x --audio-format mp3 --audio-quality 5 -o "ses.%(ext)s" "$URL"
+          ls -la ses.* && du -h ses.*
+
+      - name: "4) 20 saniyelik video parcasi"
+        continue-on-error: true
+        run: |
+          yt-dlp --download-sections "*00:01:00-00:01:20" -f "bv*[height<=1080]+ba/b" --merge-output-format mp4 -o "parca.%(ext)s" "$URL"
+          ls -la parca.* && du -h parca.*
+
+      - name: Sonuclari kaydet (ses haric)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-sonuclari
+          path: |
+            altyazi*
+            parca.*
+          if-no-files-found: warn
