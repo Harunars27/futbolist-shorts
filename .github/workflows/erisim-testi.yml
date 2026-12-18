@@ -28,7 +28,8 @@ jobs:
 
       - name: "1) Video bilgisi"
         continue-on-error: true
-        run: yt-dlp --skip-download --print "BASLIK: %(title)s | SURE: %(duration_string)s | KANAL: %(channel)s" "$URL"
+        run: |
+          yt-dlp --skip-download --print "BASLIK: %(title)s | SURE: %(duration_string)s | KANAL: %(channel)s" "$URL"
 
       - name: "2) Altyazi metni"
         continue-on-error: true
